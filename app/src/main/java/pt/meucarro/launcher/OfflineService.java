@@ -70,6 +70,63 @@ public class OfflineService extends Service implements AudioManager.OnAudioFocus
         else c.startService(i);
     }
 
+    // ---------- Ao ligar o carro ----------
+
+    /** "off", "resume", "shuffle" ou "album:<chave do álbum>". */
+    public static String startChoice(Context c) {
+        return prefs(c).getString("start_music", "off");
+    }
+
+    public static void setStartChoice(Context c, String v) {
+        prefs(c).edit().putString("start_music", v).apply();
+    }
+
+    public static String startChoiceName(Context c) {
+        String v = startChoice(c);
+        if (v.equals("resume")) return "Continuar as músicas offline";
+        if (v.equals("shuffle")) return "Músicas offline ao calhas";
+        if (v.startsWith("album:")) {
+            for (OfflineMusic.Album a : OfflineMusic.albums(c)) if (("album:" + a.key).equals(v)) return a.name;
+            return "Álbum (já não existe)";
+        }
+        return "Nada";
+    }
+
+    /**
+     * O carro ligou: põe a tocar o que foi escolhido, se ainda não estiver nada a tocar
+     * (se o telemóvel começar a tocar depois, as músicas offline param sozinhas).
+     */
+    public static void autoStart(Context c) {
+        String v = startChoice(c);
+        if (v.equals("off") || running != null) return;
+        if (MediaHub.get(c).isPlaying()) return;
+        RadioService.State rs = RadioService.state();
+        if (rs == RadioService.State.PLAYING || rs == RadioService.State.LOADING) return;
+        new Thread(() -> {
+            List<OfflineMusic.Track> all = OfflineMusic.allTracks(c);
+            if (all.isEmpty()) return;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (MediaHub.get(c).isPlaying() || running != null) return; // entretanto começou outra coisa
+                AudioLog.add("Carro ligou: músicas offline (" + v + ")");
+                if (v.equals("shuffle")) {
+                    play(c, all, (int) (Math.random() * all.size()), true);
+                } else if (v.startsWith("album:")) {
+                    String last = prefs(c).getString("offline_last", null);
+                    for (OfflineMusic.Album a : OfflineMusic.albums(c)) {
+                        if (!("album:" + a.key).equals(v)) continue;
+                        // Se a última música era deste álbum, continua onde ficou
+                        OfflineMusic.Track lt = last == null ? null : OfflineMusic.find(c, last);
+                        if (lt != null && a.tracks.contains(lt)) resume(c);
+                        else play(c, a.tracks, 0, false);
+                        return;
+                    }
+                } else {
+                    resume(c);
+                }
+            });
+        }).start();
+    }
+
     public static void pause() {
         OfflineService s = running;
         if (s != null && s.playing) s.pausePlayback();

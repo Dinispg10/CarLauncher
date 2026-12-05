@@ -493,6 +493,7 @@ public class MainActivity extends Activity implements MediaHub.Listener, TripSer
                     Toast.makeText(this, "Todas as apps voltaram à lista", Toast.LENGTH_SHORT).show();
                 })
                 .section("Música")
+                .item("Ao ligar o carro", () -> OfflineService.startChoiceName(this), true, this::chooseStartMusic)
                 .item("Acesso a notificações", () -> hub.hasAccess() ? "Ativo" : "Desativado", true,
                         () -> MediaHub.openAccessSettings(this))
                 .section("Carro")
@@ -891,6 +892,26 @@ public class MainActivity extends Activity implements MediaHub.Listener, TripSer
     private void carStarted() {
         StartSound.play(this);
         showSplashIfEnabled();
+        // Música ao ligar: espera pelo som de arranque (e dá tempo ao telemóvel para se ligar)
+        getWindow().getDecorView().postDelayed(() -> OfflineService.autoStart(this), 9000);
+    }
+
+    private void chooseStartMusic() {
+        Sheet sheet = Sheet.create(this, "Música ao ligar o carro")
+                .message("Começa a tocar sozinha uns segundos depois de ligar o carro, se não estiver já a tocar nada. "
+                        + "Se puseres música no telemóvel, as músicas offline param.");
+        String cur = OfflineService.startChoice(this);
+        sheet.item((cur.equals("off") ? "✓  " : "") + "Nada", () -> OfflineService.setStartChoice(this, "off"));
+        sheet.item((cur.equals("resume") ? "✓  " : "") + "Continuar as músicas offline (onde ficou)",
+                () -> OfflineService.setStartChoice(this, "resume"));
+        sheet.item((cur.equals("shuffle") ? "✓  " : "") + "Músicas offline ao calhas",
+                () -> OfflineService.setStartChoice(this, "shuffle"));
+        for (OfflineMusic.Album a : OfflineMusic.albums(this)) {
+            String v = "album:" + a.key;
+            sheet.item((cur.equals(v) ? "✓  " : "") + "Álbum: " + a.name + (a.artist != null ? " · " + a.artist : ""),
+                    () -> OfflineService.setStartChoice(this, v));
+        }
+        sheet.button("Fechar", false, null).show();
     }
 
     private void showSplashIfEnabled() {
