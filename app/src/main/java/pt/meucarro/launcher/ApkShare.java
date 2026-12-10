@@ -153,6 +153,8 @@ public final class ApkShare {
                 text(out, 200, "text/plain; charset=utf-8", CanBox.dump());
             } else if (path.startsWith("/obd")) {
                 text(out, 200, "text/plain; charset=utf-8", Obd.infoText() + "\n" + Obd.logText());
+            } else if (path.startsWith("/sistema")) {
+                text(out, 200, "text/plain; charset=utf-8", systemDump());
             } else if (path.startsWith("/musica")) {
                 StringBuilder m = new StringBuilder("== Sessões de música agora ==\n");
                 for (String l : MediaHub.get(app).describeSessions()) m.append(l).append('\n');
@@ -216,6 +218,38 @@ public final class ApkShare {
         } catch (Exception e) {
             return "✗ Não consegui receber: " + e.getMessage();
         }
+    }
+
+    // ---------- Definições e apps do rádio (só leitura) ----------
+
+    private static String systemDump() {
+        StringBuilder sb = new StringBuilder();
+        for (String table : new String[]{"system", "global", "secure"}) {
+            sb.append("== Definições ").append(table).append(" ==\n");
+            try (android.database.Cursor cur = app.getContentResolver().query(
+                    android.net.Uri.parse("content://settings/" + table), new String[]{"name", "value"}, null, null, "name")) {
+                if (cur != null) while (cur.moveToNext()) {
+                    sb.append(cur.getString(0)).append(" = ").append(cur.getString(1)).append('\n');
+                }
+            } catch (Exception e) {
+                sb.append("(não deu: ").append(e).append(")\n");
+            }
+            sb.append('\n');
+        }
+        sb.append("== Apps instaladas ==\n");
+        try {
+            android.content.pm.PackageManager pm = app.getPackageManager();
+            java.util.List<android.content.pm.PackageInfo> pkgs = pm.getInstalledPackages(0);
+            java.util.Collections.sort(pkgs, (x, y) -> x.packageName.compareTo(y.packageName));
+            for (android.content.pm.PackageInfo pi : pkgs) {
+                sb.append(pi.packageName).append("  ·  ").append(pi.applicationInfo.loadLabel(pm))
+                        .append((pi.applicationInfo.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 ? "  (sistema)" : "")
+                        .append('\n');
+            }
+        } catch (Exception e) {
+            sb.append("(não deu: ").append(e).append(")\n");
+        }
+        return sb.toString();
     }
 
     // ---------- Músicas offline ----------
@@ -396,6 +430,8 @@ public final class ApkShare {
                 .append(" (mensagens da caixa CAN: ").append(CanBox.total()).append(")</li>");
         sb.append("<li style='margin:10px 0'><a ").append(a).append(" href='/obd.txt' download>obd.txt</a>")
                 .append(" (registo do adaptador do motor)</li>");
+        sb.append("<li style='margin:10px 0'><a ").append(a).append(" href='/sistema.txt' download>sistema.txt</a>")
+                .append(" (definições e apps do rádio: para descobrir como esconder a barra azul do volume)</li>");
         sb.append("<li style='margin:10px 0'><a ").append(a).append(" href='/musica.txt' download>musica.txt</a>")
                 .append(" (o que o telemóvel envia: nomes das músicas)</li>");
         sb.append("<li style='margin:10px 0'><a ").append(a).append(" href='/info.txt' download>info.txt</a>")
