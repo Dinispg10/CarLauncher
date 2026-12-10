@@ -218,6 +218,7 @@ public class TripService extends Service {
         Explore.init(this);
         Wrapped.backfill(this);
         CanBox.start(this); // escuta a caixa CAN (para os litros do depósito)
+        VolumeWatch.start(this); // diagnóstico: o que acontece ao rodar o botão do volume
         CloudSync.trips(this);
         CloudSync.explore(this);
         if (Build.VERSION.SDK_INT >= 26) {
