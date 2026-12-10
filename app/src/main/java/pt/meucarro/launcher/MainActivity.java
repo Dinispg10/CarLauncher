@@ -494,6 +494,21 @@ public class MainActivity extends Activity implements MediaHub.Listener, TripSer
                 })
                 .section("Música")
                 .item("Ao ligar o carro", () -> OfflineService.startChoiceName(this), true, this::chooseStartMusic)
+                .item("Barra de volume própria", () -> !VolumeBar.enabled(this) ? "Desligada"
+                        : VolumeBar.canOverlay(this) ? "Ligada" : "Ligada (só no Launcher)", false, () -> {
+                    boolean on = !VolumeBar.enabled(this);
+                    VolumeBar.setEnabled(this, on);
+                    if (on && !VolumeBar.canOverlay(this)) {
+                        // Para aparecer também por cima das outras apps
+                        try {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    android.net.Uri.parse("package:" + getPackageName())));
+                        } catch (Exception e) {
+                            Toast.makeText(this, "Este rádio não deixa: a barra aparece só nos ecrãs do Launcher",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                })
                 .item("Acesso a notificações", () -> hub.hasAccess() ? "Ativo" : "Desativado", true,
                         () -> MediaHub.openAccessSettings(this))
                 .section("Carro")

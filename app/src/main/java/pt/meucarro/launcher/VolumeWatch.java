@@ -4,17 +4,11 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.database.ContentObserver;
 import android.media.AudioManager;
-import android.net.Uri;
-import android.os.Handler;
-import android.os.Looper;
-import android.provider.Settings;
 
 /**
- * DIAGNÓSTICO (só escuta): quando se roda o botão do volume, o que é que o Android fica a saber?
- * Regista no musica.txt: o aviso de volume do Android (que som, que valor) e as definições do sistema
- * que mudam (alguns rádios guardam lá o volume deles). Serve para fazer a nossa barra de volume.
+ * Escuta o volume: neste rádio o botão do volume muda o volume de música do Android (0–30),
+ * e o Android avisa. Mostra a nossa barra de volume.
  */
 public final class VolumeWatch {
 
@@ -28,6 +22,7 @@ public final class VolumeWatch {
         started = true;
         final Context app = context.getApplicationContext();
         final AudioManager am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+        VolumeBar.track(app);
         try {
             app.registerReceiver(new BroadcastReceiver() {
                 @Override
@@ -40,36 +35,15 @@ public final class VolumeWatch {
                         if (type >= 0) max = "/" + am.getStreamMaxVolume(type);
                     } catch (Exception ignored) {
                     }
-                    AudioLog.add("VOLUME Android: som " + streamName(type) + " " + prev + " → " + val + max);
+                    if (type == AudioManager.STREAM_MUSIC && val >= 0) {
+                        VolumeBar.show(c, val, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                    } else {
+                        AudioLog.add("VOLUME Android: som " + streamName(type) + " " + prev + " → " + val + max);
+                    }
                 }
             }, new IntentFilter("android.media.VOLUME_CHANGED_ACTION"));
         } catch (Exception e) {
             AudioLog.add("VOLUME: não deu para escutar o aviso do Android: " + e);
-        }
-        try {
-            app.getContentResolver().registerContentObserver(Settings.System.CONTENT_URI, true,
-                    new ContentObserver(new Handler(Looper.getMainLooper())) {
-                        @Override
-                        public void onChange(boolean selfChange, Uri uri) {
-                            if (uri == null) return;
-                            String key = uri.getLastPathSegment();
-                            String v = null;
-                            try {
-                                v = Settings.System.getString(app.getContentResolver(), key);
-                            } catch (Exception ignored) {
-                            }
-                            String k = key == null ? "" : key.toLowerCase(java.util.Locale.ROOT);
-                            // Só o que pode ter a ver com volume/som (o resto é ruído)
-                            if (k.contains("vol") || k.contains("sound") || k.contains("audio") || k.contains("mute")
-                                    || k.contains("mcu") || k.contains("amp")) {
-                                AudioLog.add("VOLUME definição: " + key + " = " + v + " (música Android: "
-                                        + am.getStreamVolume(AudioManager.STREAM_MUSIC) + "/"
-                                        + am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) + ")");
-                            }
-                        }
-                    });
-        } catch (Exception e) {
-            AudioLog.add("VOLUME: não deu para escutar as definições: " + e);
         }
         AudioLog.add("VOLUME: a escutar. Música Android agora: " + am.getStreamVolume(AudioManager.STREAM_MUSIC)
                 + "/" + am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
