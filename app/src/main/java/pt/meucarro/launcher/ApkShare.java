@@ -224,6 +224,27 @@ public final class ApkShare {
 
     private static String systemDump() {
         StringBuilder sb = new StringBuilder();
+        // ADB pela rede ligado? (para mudar definições do sistema a partir do PC)
+        sb.append("== ADB pela rede ==\n");
+        for (int port : new int[]{5555, 5556, 5037}) {
+            try (java.net.Socket sk = new java.net.Socket()) {
+                sk.connect(new java.net.InetSocketAddress("127.0.0.1", port), 800);
+                sb.append("porta ").append(port).append(": ABERTA\n");
+            } catch (Exception e) {
+                sb.append("porta ").append(port).append(": fechada\n");
+            }
+        }
+        String ip = localIp();
+        sb.append("IP do rádio: ").append(ip == null ? "—" : ip).append("\n");
+        try {
+            Class<?> sp = Class.forName("android.os.SystemProperties");
+            java.lang.reflect.Method get = sp.getMethod("get", String.class);
+            for (String k : new String[]{"service.adb.tcp.port", "persist.adb.tcp.port", "ro.debuggable", "ro.adb.secure", "persist.sys.usb.config"}) {
+                sb.append(k).append(" = ").append(get.invoke(null, k)).append('\n');
+            }
+        } catch (Exception ignored) {
+        }
+        sb.append('\n');
         for (String table : new String[]{"system", "global", "secure"}) {
             sb.append("== Definições ").append(table).append(" ==\n");
             try (android.database.Cursor cur = app.getContentResolver().query(
